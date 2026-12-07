@@ -1,9 +1,12 @@
-const C='pkm-v1';
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon.svg']))));
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',e=>{
+// Service worker: l'app funziona anche senza rete.
+// Quando cambi i file, aumenta il numero di versione qui sotto.
+var CACHE='fumetti-v3';
+var FILES=['./','index.html','manifest.webmanifest','data.json','icon-192.png','icon-512.png'];
+self.addEventListener('install',function(e){e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(FILES)}).then(function(){return self.skipWaiting()}))});
+self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
+self.addEventListener('fetch',function(e){
   if(e.request.method!=='GET')return;
-  e.respondWith(caches.match(e.request).then(hit=>{
-    const net=fetch(e.request).then(r=>{if(r.ok||r.type==='opaque'){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp))}return r}).catch(()=>hit);
-    return hit||net}));
+  e.respondWith(caches.match(e.request).then(function(r){
+    return r||fetch(e.request).then(function(res){var cp=res.clone();caches.open(CACHE).then(function(c){c.put(e.request,cp)});return res}).catch(function(){return caches.match('index.html')});
+  }));
 });
